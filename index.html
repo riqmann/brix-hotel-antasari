@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>BRIX Hotel Antasari — Interactive 3D &amp; Render Experience · Koridor Studio</title>
+  <meta name="description" content="Presentasi arsitektur interaktif 3D PBR, potongan per lantai, dan perbandingan render final BRIX Hotel Antasari oleh Koridor Studio." />
+  <style>
+    :root { --ink: #f5f2ed; --mute: rgba(245,242,237,.64); --glass: rgba(16,15,13,.70); --line: rgba(255,255,255,.13); --accent: #c85a32; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0c0b; color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; letter-spacing: .01em; }
+    canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+    .panel { position: fixed; background: var(--glass); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+      border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.32); z-index: 5; }
+
+    header { top: 14px; left: 14px; padding: 10px 14px; display: flex; gap: 11px; align-items: center; }
+    .logo { font-weight: 700; letter-spacing: -.03em; background: var(--accent); color: #fff; border-radius: 7px; padding: 5px 8px; font-size: 13px; }
+    h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+    header p { margin: 2px 0 0; color: var(--mute); font-size: 11.5px; }
+
+    .seg { display: flex; gap: 2px; padding: 3px; align-items: center; }
+    button { appearance: none; border: 0; background: transparent; color: var(--mute); font: inherit;
+      padding: 7px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; transition: background .18s, color .18s; }
+    button:hover { color: var(--ink); background: rgba(255,255,255,.08); }
+    button.on { background: var(--ink); color: #141210; font-weight: 600; }
+    button.accent { background: var(--accent); color: #fff; font-weight: 600; }
+    button.accent:hover { background: #d6653c; color: #fff; }
+
+    #topRight { top: 14px; right: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; padding: 0; }
+    #topRight .bar { background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.28); }
+
+    #timeBar { padding: 10px 12px; width: 228px; }
+    #timeBar .row { display: flex; justify-content: space-between; color: var(--mute); margin-bottom: 6px; font-size: 11.5px; }
+    #timeBar b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+    .presets { display: flex; gap: 4px; margin-top: 7px; }
+    .presets button { flex: 1; padding: 4px 6px; font-size: 11px; background: rgba(255,255,255,.06); border-radius: 6px; }
+
+    #levelsBar { left: 14px; top: 50%; transform: translateY(-50%); padding: 6px; }
+    #levelsBar .ttl { color: var(--mute); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; padding: 4px 8px 6px; }
+    #levels { display: flex; flex-direction: column-reverse; gap: 2px; }
+    #levels button { text-align: left; font-size: 12px; padding: 6px 10px; }
+
+    #bottomDock { left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100vw - 28px); padding: 5px; display: flex; gap: 6px; align-items: center; }
+    #views { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+    #views::-webkit-scrollbar { display: none; }
+    #views button { font-size: 12.5px; padding: 7px 11px; }
+    #views button.on { background: var(--accent); color: #fff; font-weight: 600; }
+    .divV { width: 1px; height: 22px; background: var(--line); shrink: 0; }
+
+    #roomInfo { left: 14px; bottom: 72px; padding: 7px 11px; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+    #roomBadge { font-weight: 500; }
+
+    #joy { position: fixed; left: 22px; bottom: 122px; width: 106px; height: 106px; border-radius: 50%; display: none; z-index: 6;
+      background: rgba(18,16,14,.48); border: 1px solid var(--line); backdrop-filter: blur(10px); touch-action: none; }
+    #knob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(244,241,236,.88); }
+    body[data-mode=walk] #joy { display: block; }
+    @media (pointer: fine) { body[data-mode=walk] #joy { display: none; } }
+
+    /* Photoreal Render + CAD Plan Modal */
+    #mediaModal { position: fixed; inset: 0; z-index: 20; background: rgba(8,8,7,.82); backdrop-filter: blur(14px);
+      display: none; align-items: center; justify-content: center; padding: 16px; }
+    #mediaModal.open { display: flex; }
+    .modalCard { width: min(920px, 100%); max-height: 90vh; background: #141311; border: 1px solid var(--line);
+      border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+    .modalHead { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); gap: 8px; }
+    .modalBody { position: relative; flex: 1; min-height: 300px; max-height: 75vh; background: #0a0a09; overflow: hidden; }
+    #renderWrap { position: relative; width: 100%; height: 65vh; max-height: 620px; overflow: hidden; }
+    #renderWrap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+    #d5Clip { position: absolute; inset: 0; overflow: hidden; }
+    #splitLine { position: absolute; top: 0; bottom: 0; width: 32px; transform: translateX(-50%); cursor: ew-resize; touch-action: none;
+      display: flex; align-items: center; justify-content: center; z-index: 5; }
+    #splitLine::before { content: ''; width: 2px; height: 100%; background: rgba(255,255,255,.88); box-shadow: 0 0 12px rgba(0,0,0,.7); }
+    .splitKnob { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: rgba(16,15,13,.85);
+      border: 1.5px solid #fff; color: #fff; display: grid; place-items: center; font-size: 13px; }
+    .tagPill { position: absolute; top: 12px; padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; z-index: 4; pointer-events: none; }
+    .tagLeft { left: 12px; background: rgba(16,15,13,.78); border: 1px solid var(--line); color: #fff; }
+    .tagRight { right: 12px; background: var(--accent); color: #fff; }
+    #planWrap { width: 100%; height: 65vh; max-height: 620px; display: none; align-items: center; justify-content: center; padding: 14px; background: #f4f3ef; }
+    #planWrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+    #loader { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0c0b; z-index: 30; transition: opacity .6s; }
+    #loader.done { opacity: 0; pointer-events: none; }
+    #loader .box { width: min(320px, 82vw); text-align: center; }
+    #loader .track { height: 2px; background: rgba(255,255,255,.12); margin: 14px 0 8px; overflow: hidden; border-radius: 2px; }
+    #bar { height: 100%; width: 16%; background: var(--accent); transition: width .2s; }
+    #pct { color: var(--mute); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+    @media (max-width: 720px) {
+      header p { display: none; }
+      #timeBar { width: 176px; padding: 8px 10px; }
+      #levelsBar { top: 68px; transform: none; }
+      #roomInfo { display: none; }
+      #bottomDock { flex-wrap: nowrap; }
+    }
+  </style>
+</head>
+<body data-mode="orbit">
+  <canvas id="c" tabindex="0"></canvas>
+
+  <!-- Brand Header -->
+  <header class="panel">
+    <span class="logo">brix</span>
+    <div>
+      <h1>BRIX Hotel Antasari</h1>
+      <p>Koridor Studio · Interactive 3D &amp; Visualisasi</p>
+    </div>
+  </header>
+
+  <!-- Top-Right Controls -->
+  <div id="topRight" class="panel">
+    <div class="bar seg">
+      <button id="bOrbit" class="on">Orbit</button>
+      <button id="bWalk">Jalan</button>
+      <button id="bClay" title="Switch PBR / Clay White Model">Clay</button>
+      <button id="bAuto" title="Auto-Orbit Turntable">Putar</button>
+    </div>
+    <div id="timeBar" class="bar">
+      <div class="row"><span>Matahari · Jakarta</span><b id="tLabel">16:00</b></div>
+      <input id="time" type="range" min="6" max="20" step="0.05" value="16.0" />
+      <div class="presets">
+        <button data-sun="8.5">Pagi</button>
+        <button data-sun="16.0">Sore</button>
+        <button data-sun="19.5">Malam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floor Cutaway Selector -->
+  <div id="levelsBar" class="panel">
+    <div class="ttl">Potong</div>
+    <div id="levels"></div>
+  </div>
+
+  <!-- Active Room Info -->
+  <div id="roomInfo" class="panel">
+    <span id="roomBadge">Exterior · FFL +0.00</span>
+  </div>
+
+  <!-- Bottom One-Click Room Bar + Render/CAD Actions -->
+  <div id="bottomDock" class="panel">
+    <div id="views"></div>
+    <div class="divV"></div>
+    <button id="bRender" class="accent">Render</button>
+    <button id="bPlan">Denah</button>
+  </div>
+
+  <!-- Mobile Joystick -->
+  <div id="joy"><div id="knob"></div></div>
+
+  <!-- Synchronized Photoreal Render & CAD Plan Modal -->
+  <div id="mediaModal">
+    <div class="modalCard">
+      <div class="modalHead">
+        <div class="seg">
+          <button id="tabRender" class="on">Render Final (3D D5 ↔ AI)</button>
+          <button id="tabPlan">Denah CAD</button>
+        </div>
+        <button id="closeModal">Tutup ✕</button>
+      </div>
+      <div class="modalBody">
+        <div id="renderWrap">
+          <img id="imgAi" alt="AI Finished Render" />
+          <div id="d5Clip"><img id="imgD5" alt="Base D5 Render" /></div>
+          <div id="splitLine"><div class="splitKnob">⇄</div></div>
+          <div class="tagPill tagLeft">Base 3D (D5)</div>
+          <div class="tagPill tagRight">AI Finished</div>
+        </div>
+        <div id="planWrap">
+          <img id="imgPlan" alt="CAD Floor Plan" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="box">
+      <div style="font-weight:600;letter-spacing:-.01em">BRIX Hotel Antasari</div>
+      <div style="color:var(--mute);font-size:12px;margin-top:4px">Koridor Studio · Memuat Model 3D</div>
+      <div class="track"><div id="bar"></div></div>
+      <div id="pct">Menyiapkan...</div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
